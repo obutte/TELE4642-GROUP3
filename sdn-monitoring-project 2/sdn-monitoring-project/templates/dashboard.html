@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SDN Network Analytics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 20px;
+            margin-bottom: 30px;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .controls {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.9);
+            color: #667eea;
+            border: 2px solid #667eea;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 0 8px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        .card h3 {
+            color: #667eea;
+            font-size: 1.4em;
+            margin-bottom: 20px;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .metric {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .metric .value {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .metric .label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 20px;
+        }
+
+        .insights {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .insights h3 {
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .insight-item {
+            background: #f8f9ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .insight-item h4 {
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .insight-item p {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .flow-summary {
+            background: #f8f9ff;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+            text-align: center;
+            color: #666;
+            font-size: 0.9em;
+            border-left: 3px solid #667eea;
+        }
+
+        .flow-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .flow-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px;
+            text-align: left;
+            border-radius: 8px 8px 0 0;
+        }
+
+        .flow-table td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .flow-table tr:hover {
+            background: #f8f9ff;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-active {
+            background: #28a745;
+        }
+
+        .status-inactive {
+            background: #dc3545;
+        }
+
+        .refresh-info {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 0.9em;
+            margin-top: 20px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌐 SDN Network Analytics</h1>
+            <p>Real-time monitoring and analysis of your Software-Defined Network</p>
+        </div>
+
+        <div class="controls">
+            <button class="btn active" onclick="refreshStats()">🔄 Refresh</button>
+            <button class="btn" onclick="clearStats()">🗑️ Clear</button>
+            <button class="btn" onclick="toggleAutoRefresh()">⏱️ Auto: <span id="autoRefreshStatus">ON</span></button>
+        </div>
+
+        <div class="insights">
+            <h3>📊 Network Insights</h3>
+            <div id="networkInsights">
+                <div class="loading">Loading network insights...</div>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="card">
+                <h3>📊 Traffic Overview</h3>
+                <div class="metrics-grid">
+                    <div class="metric">
+                        <div class="value" id="totalFlows">0</div>
+                        <div class="label">Active Flows</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value" id="totalPackets">0</div>
+                        <div class="label">Total Packets</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value" id="totalBytes">0</div>
+                        <div class="label">Total Bytes</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value" id="activeSwitches">0</div>
+                        <div class="label">Active Switches</div>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="trafficChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>📊 Packet Analysis</h3>
+                <div class="metrics-grid">
+                    <div class="metric">
+                        <div class="value" id="arpPackets">0</div>
+                        <div class="label">ARP Packets</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value" id="icmpPackets">0</div>
+                        <div class="label">ICMP Packets</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value" id="ipv4Packets">0</div>
+                        <div class="label">IPv4 Packets</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value" id="unknownPackets">0</div>
+                        <div class="label">Unknown</div>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="packetChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="flow-summary">
+            <h3>📊 Flow Details</h3>
+            <div id="flowDetails">
+                <div class="loading">Loading flow details...</div>
+            </div>
+        </div>
+
+        <div class="refresh-info">
+            Last updated: <span id="lastUpdate">Never</span>
+        </div>
+    </div>
+
+    <script>
+        let autoRefresh = true;
+        let refreshInterval;
+        let trafficChart, packetChart;
+
+        function toggleAutoRefresh() {
+            autoRefresh = !autoRefresh;
+            document.getElementById('autoRefreshStatus').textContent = autoRefresh ? 'ON' : 'OFF';
+            
+            if (autoRefresh) {
+                startAutoRefresh();
+            } else {
+                stopAutoRefresh();
+            }
+        }
+
+        function startAutoRefresh() {
+            refreshInterval = setInterval(refreshStats, 3000);
+        }
+
+        function stopAutoRefresh() {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+        }
+
+        function refreshStats() {
+            fetch('/api/stats')
+                .then(response => response.json())
+                .then(data => {
+                    updateDashboard(data);
+                    document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+                })
+                .catch(error => console.error('Error fetching stats:', error));
+        }
+
+        function updateDashboard(data) {
+            updateMetrics(data);
+            updateCharts(data);
+            updateInsights(data);
+            updateFlowDetails(data.flow_stats);
+        }
+
+        function updateMetrics(data) {
+            const flowStats = data.flow_stats || {};
+            const packetStats = data.packet_stats || {};
+
+            // Calculate totals
+            let totalFlows = 0, totalPackets = 0, totalBytes = 0, activeSwitches = 0;
+            let arpPackets = 0, icmpPackets = 0, ipv4Packets = 0, unknownPackets = 0;
+
+            // Process flow statistics
+            Object.values(flowStats).forEach(flows => {
+                activeSwitches++;
+                flows.forEach(flow => {
+                    if (flow.priority > 0) { // Only count actual flows, not table-miss
+                        totalFlows++;
+                        totalPackets += flow.packets;
+                        totalBytes += flow.bytes;
+                    }
+                });
+            });
+
+            // Process packet statistics
+            Object.entries(packetStats).forEach(([key, count]) => {
+                if (key.includes('ARP')) arpPackets += count;
+                else if (key.includes('ICMP')) icmpPackets += count;
+                else if (key.includes('IPv4')) ipv4Packets += count;
+                else unknownPackets += count;
+            });
+
+            // Update metric displays
+            document.getElementById('totalFlows').textContent = totalFlows;
+            document.getElementById('totalPackets').textContent = totalPackets.toLocaleString();
+            document.getElementById('totalBytes').textContent = formatBytes(totalBytes);
+            document.getElementById('activeSwitches').textContent = activeSwitches;
+            document.getElementById('arpPackets').textContent = arpPackets;
+            document.getElementById('icmpPackets').textContent = icmpPackets;
+            document.getElementById('ipv4Packets').textContent = ipv4Packets;
+            document.getElementById('unknownPackets').textContent = unknownPackets;
+        }
+
+        function updateCharts(data) {
+            const flowStats = data.flow_stats || {};
+            const packetStats = data.packet_stats || {};
+
+            // Traffic Chart (Bytes per Switch)
+            const switchData = {};
+            Object.entries(flowStats).forEach(([dpid, flows]) => {
+                switchData[`Switch ${dpid}`] = flows.reduce((sum, flow) => sum + flow.bytes, 0);
+            });
+
+            if (trafficChart) trafficChart.destroy();
+            const trafficCtx = document.getElementById('trafficChart').getContext('2d');
+            trafficChart = new Chart(trafficCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(switchData),
+                    datasets: [{
+                        data: Object.values(switchData),
+                        backgroundColor: ['#667eea', '#764ba2', '#f093fb', '#f5576c'],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+
+            // Packet Type Chart
+            const packetData = {};
+            Object.entries(packetStats).forEach(([key, count]) => {
+                const type = key.split('_')[1] || 'Unknown';
+                packetData[type] = (packetData[type] || 0) + count;
+            });
+
+            if (packetChart) packetChart.destroy();
+            const packetCtx = document.getElementById('packetChart').getContext('2d');
+            packetChart = new Chart(packetCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(packetData),
+                    datasets: [{
+                        label: 'Packet Count',
+                        data: Object.values(packetData),
+                        backgroundColor: '#667eea',
+                        borderColor: '#764ba2',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateInsights(data) {
+            const flowStats = data.flow_stats || {};
+            const packetStats = data.packet_stats || {};
+            
+            const insights = [];
+            
+            // Calculate insights
+            const totalSwitches = Object.keys(flowStats).length;
+            const totalFlows = Object.values(flowStats).reduce((sum, flows) => 
+                sum + flows.filter(f => f.priority > 0).length, 0);
+            const totalPackets = Object.values(flowStats).reduce((sum, flows) => 
+                sum + flows.reduce((s, f) => s + f.packets, 0), 0);
+            
+            if (totalSwitches > 0) {
+                insights.push({
+                    title: "Network Status",
+                    message: `${totalSwitches} switch(es) active with ${totalFlows} active flows`
+                });
+            }
+            
+            if (totalPackets > 0) {
+                insights.push({
+                    title: "Traffic Activity",
+                    message: `${totalPackets.toLocaleString()} packets processed across the network`
+                });
+            }
+            
+            const arpCount = Object.entries(packetStats).reduce((sum, [key, count]) => 
+                key.includes('ARP') ? sum + count : sum, 0);
+            if (arpCount > 0) {
+                insights.push({
+                    title: "ARP Activity",
+                    message: `${arpCount} ARP packets indicate active host discovery`
+                });
+            }
+            
+            const icmpCount = Object.entries(packetStats).reduce((sum, [key, count]) => 
+                key.includes('ICMP') ? sum + count : sum, 0);
+            if (icmpCount > 0) {
+                insights.push({
+                    title: "ICMP Traffic",
+                    message: `${icmpCount} ICMP packets show ping/connectivity testing`
+                });
+            }
+            
+            if (insights.length === 0) {
+                insights.push({
+                    title: "No Activity",
+                    message: "No network activity detected. Try generating some traffic!"
+                });
+            }
+            
+            // Update insights display
+            const container = document.getElementById('networkInsights');
+            container.innerHTML = insights.map(insight => `
+                <div class="insight-item">
+                    <h4>${insight.title}</h4>
+                    <p>${insight.message}</p>
+                </div>
+            `).join('');
+        }
+
+        function updateFlowDetails(flowStats) {
+            const container = document.getElementById('flowDetails');
+            
+            if (!flowStats || Object.keys(flowStats).length === 0) {
+                container.innerHTML = '<div class="no-data">No flow data available</div>';
+                return;
+            }
+
+            let html = '';
+            Object.entries(flowStats).forEach(([dpid, flows]) => {
+                const activeFlows = flows.filter(f => f.priority > 0);
+                const tableMissFlows = flows.filter(f => f.priority === 0);
+                
+                html += `<h4>Switch ${dpid} <span class="status-indicator status-active"></span></h4>`;
+                html += `<p><strong>${activeFlows.length}</strong> active flows, <strong>${tableMissFlows.length}</strong> table-miss flows</p>`;
+                
+                if (activeFlows.length > 0) {
+                    // Limit to top 10 flows by packet count
+                    const topFlows = activeFlows
+                        .sort((a, b) => b.packets - a.packets)
+                        .slice(0, 10);
+                    
+                    html += '<table class="flow-table">';
+                    html += '<tr><th>In Port</th><th>Out Ports</th><th>Packets</th><th>Bytes</th><th>Priority</th></tr>';
+                    
+                    topFlows.forEach(flow => {
+                        const inPort = flow.in_port === -1 ? 'Any' : flow.in_port;
+                        const outPorts = flow.out_ports.map(p => p === 4294967293 ? 'Controller' : p).join(', ');
+                        html += `<tr>
+                            <td>${inPort}</td>
+                            <td>${outPorts}</td>
+                            <td>${flow.packets.toLocaleString()}</td>
+                            <td>${formatBytes(flow.bytes)}</td>
+                            <td>${flow.priority}</td>
+                        </tr>`;
+                    });
+                    html += '</table>';
+                    
+                    // Show summary if there are more flows
+                    if (activeFlows.length > 10) {
+                        const totalPackets = activeFlows.reduce((sum, f) => sum + f.packets, 0);
+                        const totalBytes = activeFlows.reduce((sum, f) => sum + f.bytes, 0);
+                        html += `<p class="flow-summary">Showing top 10 flows by packet count. Total: ${activeFlows.length} flows, ${totalPackets.toLocaleString()} packets, ${formatBytes(totalBytes)}</p>`;
+                    }
+                }
+            });
+            
+            container.innerHTML = html;
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function clearStats() {
+            fetch('/api/clear_stats')
+                .then(() => {
+                    refreshStats();
+                })
+                .catch(error => console.error('Error clearing stats:', error));
+        }
+
+        // Initialize
+        startAutoRefresh();
+        refreshStats();
+    </script>
+</body>
+</html> 
